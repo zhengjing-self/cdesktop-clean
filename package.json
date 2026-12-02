@@ -1,0 +1,53 @@
+{
+  "name": "cdesktop-clean",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Windows C 盘空间分析器：快速定位缓存目录与大型文件占用，只读扫描，不提供删除操作。",
+  "main": "src/main/index.js",
+  "author": "zhengjing-self",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node scripts/start.js",
+    "dev": "node scripts/start.js --dev",
+    "dist": "electron-builder --win --x64",
+    "dist:arm64": "electron-builder --win --arm64",
+    "bench": "node scripts/benchmark.js",
+    "icon": "node scripts/generate-icon.js"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.zhengjing.cdesktopclean",
+    "productName": "CDrive Insight",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "LICENSE"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

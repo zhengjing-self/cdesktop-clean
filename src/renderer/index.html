@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;" />
+  <title>C 盘空间分析器</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-folder" viewBox="0 0 20 20">
+      <path d="M2.2 5.6c0-1 .8-1.8 1.8-1.8h3.3c.5 0 1 .2 1.3.6l.9 1c.3.3.8.5 1.2.5h5.3c1 0 1.8.8 1.8 1.8v7.4c0 1-.8 1.8-1.8 1.8H4c-1 0-1.8-.8-1.8-1.8V5.6z" />
+    </symbol>
+    <symbol id="i-file" viewBox="0 0 20 20">
+      <path d="M5 2.8h6.2L15 6.6v10.1c0 .8-.6 1.4-1.4 1.4H5c-.8 0-1.4-.6-1.4-1.4V4.2c0-.8.6-1.4 1.4-1.4z" opacity=".55"/>
+      <path d="M11 2.9v3.5c0 .7.5 1.2 1.2 1.2h3.5" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".7"/>
+    </symbol>
+    <symbol id="i-chevron" viewBox="0 0 16 16">
+      <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-bolt" viewBox="0 0 20 20">
+      <path d="M11.4 2.4L4.6 11h4.2l-.9 6.6 7-9h-4.3z" />
+    </symbol>
+    <symbol id="i-layers" viewBox="0 0 20 20">
+      <path d="M10 2.6l7 3.6-7 3.6-7-3.6 7-3.6z" />
+      <path d="M3.4 10.4l6.6 3.4 6.6-3.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" opacity=".8"/>
+      <path d="M3.4 13.9l6.6 3.4 6.6-3.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" opacity=".45"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 20 20">
+      <circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M10 6v4.4l3 1.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-disk" viewBox="0 0 20 20">
+      <rect x="2.6" y="4.2" width="14.8" height="11.6" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      <circle cx="10" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      <circle cx="10" cy="10" r="0.9" />
+    </symbol>
+  </svg>
+
+  <div class="app">
+    <header class="titlebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".5"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="1.1"/></svg>
+        </span>
+        <span class="brand-name">C 盘空间分析器</span>
+        <span class="brand-tag">只读扫描</span>
+      </div>
+      <div class="disk-summary" id="diskSummary">
+        <span class="disk-label" id="diskLabel">C:</span>
+        <span class="disk-bar"><i id="diskBar"></i></span>
+        <span class="disk-text" id="diskText">读取磁盘信息…</span>
+      </div>
+    </header>
+
+    <div class="body">
+      <aside class="rail">
+        <nav class="rail-tabs" role="tablist">
+          <button class="rail-tab is-active" data-view="scan" role="tab">扫描</button>
+          <button class="rail-tab" data-view="history" role="tab">历史</button>
+        </nav>
+
+        <section class="panel-view" id="viewScan">
+          <div class="section-label">扫描模式</div>
+          <div class="mode-list" id="modeList">
+            <button class="mode-card is-active" data-mode="quick">
+              <span class="mode-icon"><svg><use href="#i-bolt"/></svg></span>
+              <span class="mode-body">
+                <span class="mode-title">快速扫描</span>
+                <span class="mode-desc">定位常见缓存与数据目录</span>
+              </span>
+              <span class="mode-count" id="quickCount">—</span>
+            </button>
+            <button class="mode-card" data-mode="deep">
+              <span class="mode-icon"><svg><use href="#i-layers"/></svg></span>
+              <span class="mode-body">
+                <span class="mode-title">深度扫描</span>
+                <span class="mode-desc">遍历整盘目录树</span>
+              </span>
+              <span class="mode-count">全盘</span>
+            </button>
+          </div>
+
+          <button class="primary" id="primaryBtn">
+            <span class="primary-text">开始扫描</span>
+          </button>
+
+          <div class="progress-track" id="progressTrack"><i></i></div>
+
+          <div class="metrics">
+            <div class="metric">
+              <span class="metric-label" title="扫描覆盖范围内统计到的数据总量；页面文件、休眠文件由系统独占打开，不计入">占用合计</span>
+              <span class="metric-value" id="mTotal">—</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">文件</span>
+              <span class="metric-value" id="mFiles">—</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">目录</span>
+              <span class="metric-value" id="mDirs">—</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">耗时</span>
+              <span class="metric-value" id="mElapsed">—</span>
+            </div>
+          </div>
+
+          <div class="ticker" id="ticker">
+            <span class="ticker-label">当前</span>
+            <span class="ticker-path" id="tickerPath">等待扫描</span>
+          </div>
+
+          <div class="rail-note">
+            <p>扫描仅读取目录与文件元数据，不打开文件内容，不写入被扫描磁盘。</p>
+            <p>本工具不提供删除操作，处置请在资源管理器中自行确认。</p>
+          </div>
+        </section>
+
+        <section class="panel-view" id="viewHistory" hidden>
+          <div class="history-head">
+            <div class="section-label">本地历史</div>
+            <button class="link-btn" id="clearHistory">清空</button>
+          </div>
+          <div class="history-list" id="historyList"></div>
+          <button class="ghost-btn" id="openDataDir">打开数据目录</button>
+        </section>
+
+        <footer class="rail-footer">
+          <span id="appVersion">v—</span>
+          <span class="dot"></span>
+          <span>结果不上传</span>
+        </footer>
+      </aside>
+
+      <main class="stage">
+        <div class="stage-head">
+          <div class="stage-title">
+            <h1 id="stageTitle">尚未扫描</h1>
+            <p id="stageSub">选择模式后开始扫描，结果按占用大小降序排列</p>
+          </div>
+          <div class="stage-actions">
+            <button class="ghost-btn" id="expandTop" disabled>展开一层</button>
+            <button class="ghost-btn" id="collapseAll" disabled>全部折叠</button>
+          </div>
+        </div>
+
+        <div class="tree-head" id="treeHead" hidden>
+          <span class="th-name">目录 / 文件</span>
+          <span class="th-dist">占比</span>
+          <span class="th-size">占用</span>
+        </div>
+
+        <div class="tree-wrap" id="treeWrap">
+          <div class="tree" id="tree"></div>
+          <div class="empty" id="empty">
+            <div class="empty-graphic">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle cx="60" cy="60" r="44" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".18"/>
+                <circle cx="60" cy="60" r="30" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".3"/>
+                <circle cx="60" cy="60" r="15" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".45"/>
+                <circle cx="60" cy="60" r="3.4" fill="currentColor" opacity=".8"/>
+                <path d="M60 16a44 44 0 0 1 38.1 22" fill="none" stroke="currentColor" stroke-width="2" opacity=".55"/>
+              </svg>
+            </div>
+            <p class="empty-title">等待扫描</p>
+            <p class="empty-desc">快速扫描覆盖常用缓存与数据目录，通常十余秒至一分钟；深度扫描遍历整盘目录树，耗时可达数分钟，期间可随时停止。</p>
+          </div>
+        </div>
+
+        <div class="statusbar">
+          <span class="status-text" id="statusText">就绪</span>
+          <span class="status-sep"></span>
+          <span class="status-rate" id="statusRate">—</span>
+          <span class="status-sep"></span>
+          <span class="status-denied" id="statusDenied">受限 0</span>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="ctxmenu" id="ctxmenu" hidden>
+    <button data-action="reveal">
+      <svg class="ctx-ico"><use href="#i-folder"/></svg>
+      <span id="ctxRevealLabel">在资源管理器中打开</span>
+    </button>
+    <button data-action="copy">
+      <span class="ctx-copy">Ctrl</span>
+      <span>复制完整路径</span>
+    </button>
+  </div>
+
+  <div class="modal-layer" id="modal" hidden>
+    <div class="modal">
+      <div class="modal-icon"><svg><use href="#i-layers"/></svg></div>
+      <h2>确认深度扫描</h2>
+      <p>深度扫描将遍历 C 盘全部目录，读取每一项的元数据以计算真实占用。整个过程只读，不会修改或删除任何文件，可随时停止。</p>
+      <ul>
+        <li>目录数量大时，预计耗时数十秒至数分钟</li>
+        <li>自动跳过符号链接、junction 与受保护区域</li>
+        <li>结果保留在本地，不上传任何位置</li>
+      </ul>
+      <div class="modal-actions">
+        <button class="ghost-btn" id="modalCancel">取消</button>
+        <button class="primary compact" id="modalConfirm">开始深度扫描</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
