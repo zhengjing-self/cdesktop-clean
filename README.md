@@ -39,6 +39,8 @@
 
 要求 Node.js ≥ 20（开发）与 Windows 10 及以上。
 
+Windows 下可直接双击根目录的 `启动.bat`：脚本依次检查 Node.js 版本与依赖，缺失时给出下载地址或询问是否自动安装，随后拉起应用并自行退出，不留下命令行窗口。环境齐全时等同下面的手动启动。
+
 ```bash
 npm install
 npm start
@@ -68,6 +70,7 @@ npm run dist:arm64    # 原生 ARM64 安装包
 ## 目录结构
 
 ```
+启动.bat          一键启动（检查环境后拉起应用）
 src/
   main/
     index.js        主进程：窗口、IPC、生命周期
